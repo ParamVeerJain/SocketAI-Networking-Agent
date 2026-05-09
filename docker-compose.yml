@@ -1,0 +1,67 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: socketai_mongo
+    volumes:
+      - ./data/mongo:/data/db
+    ports: ["27017:27017"]
+    networks: [socketai_net]
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    container_name: socketai_gateway
+    env_file: .env
+    ports: ["8000:8000"]
+    depends_on: [agent, chat]
+    networks: [socketai_net]
+    restart: unless-stopped
+
+  agent:
+    build:
+      context: .
+      dockerfile: services/agent/Dockerfile
+    container_name: socketai_agent
+    env_file: .env
+    depends_on: [memory, chat, network_tools]
+    networks: [socketai_net]
+    restart: unless-stopped
+
+  chat:
+    build:
+      context: .
+      dockerfile: services/chat/Dockerfile
+    container_name: socketai_chat
+    env_file: .env
+    depends_on: [mongo]
+    networks: [socketai_net]
+    restart: unless-stopped
+
+  memory:
+    build:
+      context: .
+      dockerfile: services/memory/Dockerfile
+    container_name: socketai_memory
+    env_file: .env
+    volumes:
+      - ./data/chroma:/data/chroma
+      - ./data/sqlite:/data/sqlite
+      - ./data/procedural:/data/procedural
+    networks: [socketai_net]
+    restart: unless-stopped
+
+  network_tools:
+    build:
+      context: .
+      dockerfile: services/network_tools/Dockerfile
+    container_name: socketai_network_tools
+    env_file: .env
+    cap_add: [NET_ADMIN, NET_RAW]
+    networks: [socketai_net]
+    restart: unless-stopped
+
+networks:
+  socketai_net:
+    driver: bridge
